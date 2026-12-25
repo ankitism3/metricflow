@@ -1,0 +1,13 @@
+---
+metric:
+  name: bookings_1_month_ago
+  description: |
+    Daily bookings offset by 1 month. The source data has a booking on every day, including month ends, so this
+    metric tests that a month offset queried at month or coarser grain covers each prior month exactly once.
+  type: derived
+  type_params:
+    expr: bookings_1_month_ago
+    metrics:
+      - name: bookings
+        offset_window: 1 month
+        alias: bookings_1_month_ago

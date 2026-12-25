@@ -1091,3 +1091,40 @@ integration_test:
       subq_11.alien_day
       , {{ render_date_trunc("subq_8.ds__day__lead", TimeGranularity.WEEK) }}
       , {{ render_extract("subq_8.ds__day__lead", DatePart.MONTH) }}
+---
+integration_test:
+  name: offset_window_by_month_with_month_end_days
+  description: |
+    A 1 month offset queried by month should equal the full total of the prior month. The source data has a booking
+    on every day, so March must equal February's total (29 days) and April must equal March's total (31 days).
+  model: EXTENDED_DATE_MODEL
+  metrics: ["bookings_1_month_ago"]
+  group_bys: ["metric_time__month"]
+  check_query: |
+    SELECT
+      {{ render_date_add(render_date_trunc("ds", TimeGranularity.MONTH), "1", TimeGranularity.MONTH) }} AS metric_time__month
+      , SUM(booking) AS bookings_1_month_ago
+    FROM {{ source_schema }}.fct_bookings_extended
+    GROUP BY
+      {{ render_date_trunc("ds", TimeGranularity.MONTH) }}
+---
+integration_test:
+  name: offset_window_by_quarter_with_month_end_days
+  description: |
+    A 1 month offset queried by quarter should sum the full totals of the months one month before each month in
+    the quarter. For example, Q2 2020 should equal the March, April and May totals.
+  model: EXTENDED_DATE_MODEL
+  metrics: ["bookings_1_month_ago"]
+  group_bys: ["metric_time__quarter"]
+  check_query: |
+    SELECT
+      {{ render_date_trunc("shifted.offset_month", TimeGranularity.QUARTER) }} AS metric_time__quarter
+      , SUM(shifted.booking) AS bookings_1_month_ago
+    FROM (
+      SELECT
+        {{ render_date_add(render_date_trunc("ds", TimeGranularity.MONTH), "1", TimeGranularity.MONTH) }} AS offset_month
+        , booking
+      FROM {{ source_schema }}.fct_bookings_extended
+    ) shifted
+    GROUP BY
+      {{ render_date_trunc("shifted.offset_month", TimeGranularity.QUARTER) }}
