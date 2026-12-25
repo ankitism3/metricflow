@@ -438,7 +438,7 @@ FROM (
             FROM (
               -- Join to Time Spine Dataset
               SELECT
-                subq_15.metric_time__day AS metric_time__day
+                subq_15.metric_time__month AS metric_time__month
                 , subq_15.metric_time__year AS metric_time__year
                 , subq_11.ds__day AS ds__day
                 , subq_11.ds__week AS ds__week
@@ -506,8 +506,8 @@ FROM (
                 , subq_11.booking__paid_at__extract_day AS booking__paid_at__extract_day
                 , subq_11.booking__paid_at__extract_dow AS booking__paid_at__extract_dow
                 , subq_11.booking__paid_at__extract_doy AS booking__paid_at__extract_doy
+                , subq_11.metric_time__day AS metric_time__day
                 , subq_11.metric_time__week AS metric_time__week
-                , subq_11.metric_time__month AS metric_time__month
                 , subq_11.metric_time__quarter AS metric_time__quarter
                 , subq_11.metric_time__extract_year AS metric_time__extract_year
                 , subq_11.metric_time__extract_quarter AS metric_time__extract_quarter
@@ -546,21 +546,21 @@ FROM (
                 , subq_11.__bookings_join_to_time_spine_with_tiered_filters AS __bookings_join_to_time_spine_with_tiered_filters
                 , subq_11.__bookers_fill_nulls_with_0_join_to_timespine AS __bookers_fill_nulls_with_0_join_to_timespine
               FROM (
-                -- Select: ['metric_time__day', 'metric_time__year']
+                -- Select: ['metric_time__month', 'metric_time__year']
                 SELECT
-                  subq_14.metric_time__day
+                  subq_14.metric_time__month
                   , subq_14.metric_time__year
                 FROM (
-                  -- Select: ['metric_time__day', 'metric_time__year']
+                  -- Select: ['metric_time__month', 'metric_time__year']
                   SELECT
-                    subq_13.metric_time__day
+                    subq_13.metric_time__month
                     , subq_13.metric_time__year
                   FROM (
                     -- Change Column Aliases
                     SELECT
-                      subq_12.ds__day AS metric_time__day
+                      subq_12.ds__day
                       , subq_12.ds__week
-                      , subq_12.ds__month
+                      , subq_12.ds__month AS metric_time__month
                       , subq_12.ds__quarter
                       , subq_12.ds__year AS metric_time__year
                       , subq_12.ds__extract_year
@@ -589,6 +589,9 @@ FROM (
                     ) subq_12
                   ) subq_13
                 ) subq_14
+                GROUP BY
+                  subq_14.metric_time__month
+                  , subq_14.metric_time__year
               ) subq_15
               INNER JOIN (
                 -- Metric Time Dimension 'ds'
@@ -804,7 +807,7 @@ FROM (
                 ) subq_0
               ) subq_11
               ON
-                subq_15.metric_time__day - INTERVAL 1 month = subq_11.metric_time__day
+                subq_15.metric_time__month - INTERVAL 1 month = subq_11.metric_time__month
             ) subq_16
           ) subq_17
         ) subq_18

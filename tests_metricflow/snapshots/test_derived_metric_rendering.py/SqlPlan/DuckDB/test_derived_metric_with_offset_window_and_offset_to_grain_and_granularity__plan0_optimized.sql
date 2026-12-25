@@ -9,6 +9,7 @@ WITH sma_28009_cte AS (
   -- Metric Time Dimension 'ds'
   SELECT
     DATE_TRUNC('day', ds) AS metric_time__day
+    , DATE_TRUNC('month', ds) AS metric_time__month
     , 1 AS __bookings
   FROM ***************************.fct_bookings bookings_source_src_28000
 )
@@ -17,6 +18,7 @@ WITH sma_28009_cte AS (
   -- Read From Time Spine 'mf_time_spine'
   SELECT
     ds AS ds__day
+    , DATE_TRUNC('month', ds) AS ds__month
     , DATE_TRUNC('year', ds) AS ds__year
   FROM ***************************.mf_time_spine time_spine_src_28006
 )
@@ -55,15 +57,27 @@ FROM (
     -- Aggregate Inputs for Simple Metrics
     -- Compute Metrics via Expressions
     SELECT
-      rss_28018_cte.ds__year AS metric_time__year
+      subq_38.metric_time__year AS metric_time__year
       , SUM(sma_28009_cte.__bookings) AS bookings_1_month_ago
-    FROM rss_28018_cte
+    FROM (
+      -- Read From CTE For node_id=rss_28018
+      -- Change Column Aliases
+      -- Select: ['metric_time__month', 'metric_time__year']
+      -- Select: ['metric_time__month', 'metric_time__year']
+      SELECT
+        ds__month AS metric_time__month
+        , ds__year AS metric_time__year
+      FROM rss_28018_cte
+      GROUP BY
+        ds__month
+        , ds__year
+    ) subq_38
     INNER JOIN
       sma_28009_cte
     ON
-      rss_28018_cte.ds__day - INTERVAL 1 month = sma_28009_cte.metric_time__day
+      subq_38.metric_time__month - INTERVAL 1 month = sma_28009_cte.metric_time__month
     GROUP BY
-      rss_28018_cte.ds__year
+      subq_38.metric_time__year
   ) subq_43
   ON
     subq_33.metric_time__year = subq_43.metric_time__year

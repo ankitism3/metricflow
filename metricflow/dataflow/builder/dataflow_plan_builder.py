@@ -1836,11 +1836,17 @@ class DataflowPlanBuilder:
             if use_offset_custom_granularity_node
             else TimeDimensionSpec.with_base_grains(queried_agg_time_dimension_specs)
         )
-        join_spec_grain = (
-            self._get_base_grain_for_custom_grain(join_description.custom_offset_window.granularity)
-            if join_description.custom_offset_window
-            else spec_properties.agg_time_dimension_grain
-        )
+        if join_description.custom_offset_window:
+            join_spec_grain = self._get_base_grain_for_custom_grain(join_description.custom_offset_window.granularity)
+        else:
+            join_spec_grain = (
+                DataflowPlanBuilder._get_calendar_offset_join_grain(
+                    standard_offset_window=join_description.standard_offset_window,
+                    agg_time_dimension_grain=spec_properties.agg_time_dimension_grain,
+                    queried_agg_time_dimension_specs=queried_agg_time_dimension_specs,
+                )
+                or spec_properties.agg_time_dimension_grain
+            )
         join_on_time_dimension_spec = self._determine_time_spine_join_spec(
             join_spec_grain=join_spec_grain,
             required_time_spine_specs=required_time_spine_specs,
@@ -1862,6 +1868,38 @@ class DataflowPlanBuilder:
             offset_to_grain=join_description.offset_to_grain,
             join_type=join_description.join_type,
         )
+
+    @staticmethod
+    def _get_calendar_offset_join_grain(
+        standard_offset_window: Optional[TimeWindow],
+        agg_time_dimension_grain: TimeGranularity,
+        queried_agg_time_dimension_specs: Sequence[TimeDimensionSpec],
+    ) -> Optional[TimeGranularity]:
+        """Return the grain to join the time spine on for a calendar offset, or None to keep the default.
+
+        Subtracting a month, quarter, or year from a day clamps at period ends: both `2020-03-30` and `2020-03-31`
+        minus 1 month are `2020-02-29`, and no day in April maps to `2020-03-31`. A day-grain join then counts
+        some days of the prior period more than once and drops others. When every queried grain is made of whole
+        periods of the offset grain (e.g. a 1 month offset queried by quarter or year), joining on the offset grain
+        maps each prior period to exactly one period, so the totals match.
+
+        Offsets in days, weeks, or smaller grains do not clamp, and queries with custom grains or date parts may not
+        roll up from the offset grain, so those keep the default join grain.
+        """
+        if standard_offset_window is None:
+            return None
+        offset_grain = TimeGranularity(standard_offset_window.granularity)
+        if offset_grain.to_int() < TimeGranularity.MONTH.to_int():
+            return None
+        if not agg_time_dimension_grain.is_smaller_than(offset_grain):
+            return None
+        for spec in queried_agg_time_dimension_specs:
+            # A spec with a date part has no granularity, so `base_granularity` is None.
+            if spec.has_custom_grain or spec.base_granularity is None:
+                return None
+            if spec.base_granularity.is_smaller_than(offset_grain):
+                return None
+        return offset_grain
 
     def _get_base_grain_for_custom_grain(self, custom_grain: str) -> TimeGranularity:
         """Return the base grain for the custom grain."""

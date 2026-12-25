@@ -1,0 +1,6 @@
+kind: Fixes
+body: Fix month, quarter, and year offset_window values double-counting or dropping month-end days when queried at a coarser grain
+time: 2026-12-25T01:22:14.375015-08:00
+custom:
+    Author: ankitism3
+    Issue: "1758"
